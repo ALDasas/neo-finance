@@ -1,0 +1,30 @@
+{
+  "name": "neo-finance",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "description": "NEO: offline Arabic personal finance chat app (Expo / React Native + local SQLite). The engine under src/engine, src/ai, src/store, src/chat, src/app has no dependencies and is tested with Node.",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test \"tests/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.ui.json",
+    "start": "expo start",
+    "android": "expo start --android",
+    "build:apk": "bash scripts/build-apk.sh"
+  },
+  "dependencies": {
+    "expo": "~53.0.0",
+    "expo-document-picker": "~13.1.0",
+    "expo-file-system": "~18.1.0",
+    "expo-sharing": "~13.1.0",
+    "expo-sqlite": "~15.2.0",
+    "expo-status-bar": "~2.2.0",
+    "react": "19.0.0",
+    "react-native": "0.79.5"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.0",
+    "typescript": "~5.8.3"
+  }
+}

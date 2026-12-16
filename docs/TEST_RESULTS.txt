@@ -1,0 +1,394 @@
+
+> neo-finance@0.1.0 test
+> node --test "tests/*.test.ts"
+
+TAP version 13
+# Subtest: Egyptian Arabic expense is recorded via the engine and reply reflects verified balance
+ok 1 - Egyptian Arabic expense is recorded via the engine and reply reflects verified balance
+  ---
+  duration_ms: 3.227709
+  type: 'test'
+  ...
+# Subtest: Arabic-Indic digits and income phrasing
+ok 2 - Arabic-Indic digits and income phrasing
+  ---
+  duration_ms: 0.491238
+  type: 'test'
+  ...
+# Subtest: ambiguous account → asks, records nothing, then completes from the answer
+ok 3 - ambiguous account → asks, records nothing, then completes from the answer
+  ---
+  duration_ms: 0.749704
+  type: 'test'
+  ...
+# Subtest: withdrawal is a transfer, never an expense
+ok 4 - withdrawal is a transfer, never an expense
+  ---
+  duration_ms: 0.563361
+  type: 'test'
+  ...
+# Subtest: insufficient funds: no record, honest reply
+ok 5 - insufficient funds: no record, honest reply
+  ---
+  duration_ms: 0.300855
+  type: 'test'
+  ...
+# Subtest: English phrasing and undo with audit trail
+ok 6 - English phrasing and undo with audit trail
+  ---
+  duration_ms: 0.71818
+  type: 'test'
+  ...
+# Subtest: retrying the same message id does not double-post
+ok 7 - retrying the same message id does not double-post
+  ---
+  duration_ms: 1.34915
+  type: 'test'
+  ...
+# Subtest: balance and spending questions are answered from engine data
+ok 8 - balance and spending questions are answered from engine data
+  ---
+  duration_ms: 0.802411
+  type: 'test'
+  ...
+# Subtest: unclear text is not guessed into a transaction
+ok 9 - unclear text is not guessed into a transaction
+  ---
+  duration_ms: 0.45267
+  type: 'test'
+  ...
+# Subtest: malformed LLM output is rejected and rules take over
+ok 10 - malformed LLM output is rejected and rules take over
+  ---
+  duration_ms: 0.823768
+  type: 'test'
+  ...
+# Subtest: LLM intent still goes through validation and the engine
+ok 11 - LLM intent still goes through validation and the engine
+  ---
+  duration_ms: 0.330264
+  type: 'test'
+  ...
+# Subtest: OpenAI-compatible provider: request shape and parsing (mock transport)
+ok 12 - OpenAI-compatible provider: request shape and parsing (mock transport)
+  ---
+  duration_ms: 0.83032
+  type: 'test'
+  ...
+# Subtest: rules parser: yesterday date and category hints
+ok 13 - rules parser: yesterday date and category hints
+  ---
+  duration_ms: 0.120622
+  type: 'test'
+  ...
+# Subtest: round-up: 43 with step 10 saves 7; exact multiples save 0
+ok 14 - round-up: 43 with step 10 saves 7; exact multiples save 0
+  ---
+  duration_ms: 0.971076
+  type: 'test'
+  ...
+# Subtest: wealth simulator is deterministic and labelled as a projection
+ok 15 - wealth simulator is deterministic and labelled as a projection
+  ---
+  duration_ms: 0.775122
+  type: 'test'
+  ...
+# Subtest: goal ETA rounds up and handles bad rates
+ok 16 - goal ETA rounds up and handles bad rates
+  ---
+  duration_ms: 0.126895
+  type: 'test'
+  ...
+# Subtest: month-end projection: pace x remaining days, with assumptions and confidence
+ok 17 - month-end projection: pace x remaining days, with assumptions and confidence
+  ---
+  duration_ms: 1.573702
+  type: 'test'
+  ...
+# Subtest: a new user with almost no data gets LOW confidence, not a confident number
+ok 18 - a new user with almost no data gets LOW confidence, not a confident number
+  ---
+  duration_ms: 0.367793
+  type: 'test'
+  ...
+# Subtest: income and expense update balances exactly
+ok 19 - income and expense update balances exactly
+  ---
+  duration_ms: 2.153758
+  type: 'test'
+  ...
+# Subtest: transfers are not income or expense and conserve money
+ok 20 - transfers are not income or expense and conserve money
+  ---
+  duration_ms: 0.551016
+  type: 'test'
+  ...
+# Subtest: cannot spend more than the account holds; nothing is recorded on failure
+ok 21 - cannot spend more than the account holds; nothing is recorded on failure
+  ---
+  duration_ms: 0.374922
+  type: 'test'
+  ...
+# Subtest: allowNegative accounts may overdraw
+ok 22 - allowNegative accounts may overdraw
+  ---
+  duration_ms: 0.223566
+  type: 'test'
+  ...
+# Subtest: reversal restores balance, keeps history, and is audited
+ok 23 - reversal restores balance, keeps history, and is audited
+  ---
+  duration_ms: 0.508084
+  type: 'test'
+  ...
+# Subtest: correction is atomic: a bad replacement leaves everything untouched
+ok 24 - correction is atomic: a bad replacement leaves everything untouched
+  ---
+  duration_ms: 0.339846
+  type: 'test'
+  ...
+# Subtest: idempotency key prevents double posting on retry
+ok 25 - idempotency key prevents double posting on retry
+  ---
+  duration_ms: 0.122802
+  type: 'test'
+  ...
+# Subtest: liabilities: paying a loan is a transfer; net worth = assets - debt
+ok 26 - liabilities: paying a loan is a transfer; net worth = assets - debt
+  ---
+  duration_ms: 0.348965
+  type: 'test'
+  ...
+# Subtest: net worth never guesses exchange rates
+ok 27 - net worth never guesses exchange rates
+  ---
+  duration_ms: 0.382199
+  type: 'test'
+  ...
+# Subtest: cross-currency transfer demands the received amount
+ok 28 - cross-currency transfer demands the received amount
+  ---
+  duration_ms: 0.405375
+  type: 'test'
+  ...
+# Subtest: input validation
+ok 29 - input validation
+  ---
+  duration_ms: 0.439948
+  type: 'test'
+  ...
+# Subtest: adjustment is the only way to fix drift after activity
+ok 30 - adjustment is the only way to fix drift after activity
+  ---
+  duration_ms: 0.152454
+  type: 'test'
+  ...
+# Subtest: history objects are frozen
+ok 31 - history objects are frozen
+  ---
+  duration_ms: 0.096229
+  type: 'test'
+  ...
+# Subtest: alias lookup tolerates Arabic variants and "ال"
+ok 32 - alias lookup tolerates Arabic variants and "ال"
+  ---
+  duration_ms: 0.296415
+  type: 'test'
+  ...
+# Subtest: parses plain, comma and Arabic-Indic amounts exactly
+ok 33 - parses plain, comma and Arabic-Indic amounts exactly
+  ---
+  duration_ms: 0.982555
+  type: 'test'
+  ...
+# Subtest: rejects precision loss instead of rounding silently
+ok 34 - rejects precision loss instead of rounding silently
+  ---
+  duration_ms: 0.519482
+  type: 'test'
+  ...
+# Subtest: no floating point drift: 0.1 + 0.2 === 0.3 in minor units
+ok 35 - no floating point drift: 0.1 + 0.2 === 0.3 in minor units
+  ---
+  duration_ms: 0.167119
+  type: 'test'
+  ...
+# Subtest: currency mixing is refused
+ok 36 - currency mixing is refused
+  ---
+  duration_ms: 0.091681
+  type: 'test'
+  ...
+# Subtest: formatting: English, Arabic, Arabic digits, negatives
+ok 37 - formatting: English, Arabic, Arabic digits, negatives
+  ---
+  duration_ms: 0.278984
+  type: 'test'
+  ...
+# Subtest: rounding is half away from zero
+ok 38 - rounding is half away from zero
+  ---
+  duration_ms: 0.152061
+  type: 'test'
+  ...
+# Subtest: conversion uses explicit rate and target scale
+ok 39 - conversion uses explicit rate and target scale
+  ---
+  duration_ms: 0.238113
+  type: 'test'
+  ...
+# Subtest: sub works
+ok 40 - sub works
+  ---
+  duration_ms: 0.068246
+  type: 'test'
+  ...
+# Subtest: the three phrases from the product brief
+ok 41 - the three phrases from the product brief
+  ---
+  duration_ms: 2.400132
+  type: 'test'
+  ...
+# Subtest: transfer direction is read from من / إلى / ل, in either word order
+ok 42 - transfer direction is read from من / إلى / ل, in either word order
+  ---
+  duration_ms: 0.682043
+  type: 'test'
+  ...
+# Subtest: cash withdrawal is a transfer into cash, not an expense
+ok 43 - cash withdrawal is a transfer into cash, not an expense
+  ---
+  duration_ms: 0.200969
+  type: 'test'
+  ...
+# Subtest: income and expense mention an account
+ok 44 - income and expense mention an account
+  ---
+  duration_ms: 0.364312
+  type: 'test'
+  ...
+# Subtest: "الف" multiplies exactly, with no floating point
+ok 45 - "الف" multiplies exactly, with no floating point
+  ---
+  duration_ms: 0.401102
+  type: 'test'
+  ...
+# Subtest: decimal amounts keep their decimals (regression: "99.50" must not become 99)
+ok 46 - decimal amounts keep their decimals (regression: "99.50" must not become 99)
+  ---
+  duration_ms: 0.430664
+  type: 'test'
+  ...
+# Subtest: Arabic-Indic digits are understood
+ok 47 - Arabic-Indic digits are understood
+  ---
+  duration_ms: 0.329746
+  type: 'test'
+  ...
+# Subtest: queries and budgets
+ok 48 - queries and budgets
+  ---
+  duration_ms: 0.208261
+  type: 'test'
+  ...
+# Subtest: what it does NOT understand it refuses to guess
+ok 49 - what it does NOT understand it refuses to guess
+  ---
+  duration_ms: 0.277635
+  type: 'test'
+  ...
+# Subtest: an account name inside a longer word is not mistaken for the account
+ok 50 - an account name inside a longer word is not mistaken for the account
+  ---
+  duration_ms: 0.319868
+  type: 'test'
+  ...
+# (node:1092) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: the spec phrases: income, expense with category, transfer — all through chat, all persisted
+ok 51 - the spec phrases: income, expense with category, transfer — all through chat, all persisted
+  ---
+  duration_ms: 9.664177
+  type: 'test'
+  ...
+# Subtest: data survives closing and reopening the app (file-backed SQLite)
+ok 52 - data survives closing and reopening the app (file-backed SQLite)
+  ---
+  duration_ms: 22.454308
+  type: 'test'
+  ...
+# Subtest: large amounts and "most of the balance" need confirmation; "لا" records nothing
+ok 53 - large amounts and "most of the balance" need confirmation; "لا" records nothing
+  ---
+  duration_ms: 1.874654
+  type: 'test'
+  ...
+# Subtest: undo asks first, then reverses with an audit trail
+ok 54 - undo asks first, then reverses with an audit trail
+  ---
+  duration_ms: 1.688225
+  type: 'test'
+  ...
+# Subtest: budgets: set via chat, tracked against real spending, state flips to over
+ok 55 - budgets: set via chat, tracked against real spending, state flips to over
+  ---
+  duration_ms: 2.380257
+  type: 'test'
+  ...
+# Subtest: debts and assets: borrowing and repaying never touch income/expense
+ok 56 - debts and assets: borrowing and repaying never touch income/expense
+  ---
+  duration_ms: 1.940327
+  type: 'test'
+  ...
+# Subtest: reconcile creates an adjustment, not a silent edit
+ok 57 - reconcile creates an adjustment, not a silent edit
+  ---
+  duration_ms: 1.206217
+  type: 'test'
+  ...
+# Subtest: backup → wipe → restore reproduces every balance, budget and the audit log
+ok 58 - backup → wipe → restore reproduces every balance, budget and the audit log
+  ---
+  duration_ms: 6.357307
+  type: 'test'
+  ...
+# Subtest: restore rejects corrupt, tampered and wrong-version files WITHOUT touching existing data
+ok 59 - restore rejects corrupt, tampered and wrong-version files WITHOUT touching existing data
+  ---
+  duration_ms: 2.310589
+  type: 'test'
+  ...
+# Subtest: the database itself refuses to rewrite or delete ledger rows
+ok 60 - the database itself refuses to rewrite or delete ledger rows
+  ---
+  duration_ms: 1.259641
+  type: 'test'
+  ...
+# Subtest: a failed disk write rolls memory back: the screen never shows unsaved money
+ok 61 - a failed disk write rolls memory back: the screen never shows unsaved money
+  ---
+  duration_ms: 1.399327
+  type: 'test'
+  ...
+# Subtest: a database damaged outside the app is detected on startup, not silently loaded
+ok 62 - a database damaged outside the app is detected on startup, not silently loaded
+  ---
+  duration_ms: 15.308212
+  type: 'test'
+  ...
+# Subtest: month report numbers are explained from real data only
+ok 63 - month report numbers are explained from real data only
+  ---
+  duration_ms: 0.941015
+  type: 'test'
+  ...
+1..63
+# tests 63
+# suites 0
+# pass 63
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 664.612791

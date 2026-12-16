@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "NEO",
+    "slug": "neo-finance",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0D0F12",
+    "icon": "./assets/icon.png",
+    "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#0D0F12" },
+    "android": {
+      "package": "app.neo.finance",
+      "versionCode": 1,
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#0D0F12" },
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": []
+    },
+    "plugins": ["expo-sqlite"]
+  }
+}

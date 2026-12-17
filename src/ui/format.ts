@@ -24,5 +24,5 @@ export const KIND_AR: Record<string, string> = {
 export const TYPE_AR: Record<string, string> = {
   income: 'دخل', expense: 'مصروف', transfer: 'تحويل', adjustment: 'تسوية رصيد', reversal: 'عكس عملية', opening_balance: 'رصيد افتتاحي',
 };
-export const EXPENSE_CATS = ['food', 'transport', 'bills', 'subscriptions', 'healthcare', 'family', 'shopping', 'entertainment', 'business', 'uncategorized'];
+export const EXPENSE_CATS = ['food', 'transport', 'bills', 'subscriptions', 'healthcare', 'family', 'shopping', 'entertainment', 'business', 'home', 'uncategorized'];
 export const INCOME_CATS = ['salary', 'freelance', 'business', 'other_income'];

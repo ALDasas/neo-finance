@@ -6,15 +6,13 @@
  */
 import { type Ledger, type PostInput, type Transaction, LedgerError } from '../engine/ledger.ts';
 import { type Money, MoneyError, formatMoney, money, parseAmount } from '../engine/money.ts';
-import { type Clarification, type Intent, type Lang, IntentError, parseIntent, resolveIntent } from '../ai/intent.ts';
+import { type Clarification, type Intent, type Lang, type RecordIntent, type RiskFlag, IntentError, parseIntent, resolveIntent } from '../ai/intent.ts';
 import { type LlmProvider } from '../ai/provider.ts';
-import { parseUtteranceRules } from '../ai/rules.ts';
-
-type RecordIntent = Extract<Intent, { kind: 'record' }>;
+import { extractAmountTokens, isGrounded, normText, parseUtteranceRules } from '../ai/rules.ts';
 
 export type Pending =
-  | { kind: 'clarify'; intent: RecordIntent; field: Clarification['field'] }
-  | { kind: 'confirm'; action: 'post'; input: PostInput }
+  | { kind: 'clarify'; parts: RecordIntent[]; index: number; field: Clarification['field']; options: string[]; notes: string[] }
+  | { kind: 'confirm'; action: 'post'; inputs: PostInput[]; flags: RiskFlag[]; notes: string[] }
   | { kind: 'confirm'; action: 'undo'; txId: string };
 
 export interface BudgetPort {
@@ -26,6 +24,7 @@ export interface ChatResult {
   kind: 'recorded' | 'reversed' | 'clarify' | 'confirm' | 'cancelled' | 'answer' | 'invalid' | 'unsupported';
   reply: string;
   tx?: Transaction;
+  txs?: Transaction[];
   pending?: Pending;
   via?: 'llm' | 'rules';
 }
@@ -48,7 +47,7 @@ export interface HandleOptions {
 
 const CAT_AR: Record<string, string> = {
   food: 'أكل', transport: 'مواصلات', subscriptions: 'اشتراكات', healthcare: 'صحة', family: 'عائلة',
-  shopping: 'تسوق', entertainment: 'ترفيه', bills: 'فواتير', salary: 'مرتب', freelance: 'فريلانس', business: 'شغل',
+  shopping: 'تسوق', entertainment: 'ترفيه', bills: 'فواتير', salary: 'مرتب', freelance: 'فريلانس', business: 'شغل', home: 'البيت',
   uncategorized: 'غير مصنف', other_income: 'دخل آخر',
 };
 export const catLabel = (c: string | null, lang: Lang): string => {
@@ -79,6 +78,11 @@ export async function handleMessage(ledger: Ledger, text: string, opts: HandleOp
       return { kind: 'cancelled', reply: lang === 'ar' ? 'تمام، لغيت العملية ومسجلتش حاجة.' : 'Cancelled. Nothing was recorded.' };
     }
     if (a === 'yes') return executeConfirmed(ledger, opts.pending, lang);
+    // "لا، المبلغ كان 150 مش 120": fix the proposal BEFORE anything is executed, then ask again.
+    if (opts.pending.action === 'post') {
+      const fixed = applyCorrection(ledger, opts.pending, text, now);
+      if (fixed) return { ...confirmCard(ledger, fixed.inputs, fixed.flags, fixed.notes, { lang, now, opts }), via: 'rules' };
+    }
     // anything else = a new message; the old question is dropped
   }
 
@@ -86,10 +90,9 @@ export async function handleMessage(ledger: Ledger, text: string, opts: HandleOp
   let intent: Intent | null = null;
   let via: 'llm' | 'rules' | undefined;
   if (opts.pending?.kind === 'clarify') {
-    const filled = fillPending(ledger, opts.pending, text);
+    const filled = fillPending(ledger, opts.pending, text, now);
     if (filled) {
-      intent = filled;
-      via = 'rules';
+      return { ...processParts(ledger, filled.parts, filled.notes, { lang, now, opts, via: 'rules', currency }) };
     }
   }
 
@@ -101,7 +104,7 @@ export async function handleMessage(ledger: Ledger, text: string, opts: HandleOp
           text, now: now.toISOString(), lang,
           accounts: ledger.listAccounts().map((a) => ({ name: a.name, kind: a.kind, currency: a.currency })),
         });
-        intent = parseIntent(raw);
+        intent = groundIntent(parseIntent(raw), text, currency);
         via = 'llm';
       } catch (e) {
         if (!(e instanceof IntentError) && !(e instanceof Error)) throw e;
@@ -151,8 +154,196 @@ export async function handleMessage(ledger: Ledger, text: string, opts: HandleOp
     case 'query':
       return answerQuery(ledger, intent, { lang, currency, now, off: opts.timeZoneOffsetMinutes ?? 0, via, budgets: opts.budgets });
     case 'record':
-      return record(ledger, intent, { lang, now, opts, via, currency });
+      return processParts(ledger, [intent], intent.notes ?? [], { lang, now, opts, via, currency });
+    case 'batch':
+      return processParts(ledger, intent.parts, intent.notes, { lang, now, opts, via, currency });
   }
+}
+
+/**
+ * Model output is untrusted: an amount that is not literally in the user's words is flagged UNGROUNDED
+ * (we then ask which amount), and a sentence with several money amounts always gets MULTI_AMOUNT.
+ */
+function groundIntent(intent: Intent, text: string, currency: string): Intent {
+  if (intent.kind !== 'record') return intent;
+  const tokens = extractAmountTokens(text).filter((t) => t.isMoney);
+  const flags: RiskFlag[] = [...(intent.flags ?? [])];
+  if (!isGrounded(text, intent.amount, intent.currency ?? currency)) flags.push('UNGROUNDED_AMOUNT');
+  if (tokens.length > 1) flags.push('MULTI_AMOUNT');
+  return { ...intent, flags, amountCandidates: [...new Set(tokens.map((t) => t.amount))] };
+}
+
+type Ctx = { lang: Lang; now: Date; opts: HandleOptions; via: ChatResult['via']; currency: string };
+
+/** Resolve every part to a validated PostInput (asking ONE question at a time), then decide: confirm or post. */
+function processParts(ledger: Ledger, parts: RecordIntent[], notes: string[], c: Ctx): ChatResult {
+  const { lang, via } = c;
+  const inputs: PostInput[] = [];
+  const flags = new Set<RiskFlag>();
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i]!;
+    const pf = part.flags ?? [];
+    for (const f of pf) if (f === 'MULTI_AMOUNT') flags.add(f);
+    if (pf.includes('AMBIGUOUS_AMOUNT') || pf.includes('UNGROUNDED_AMOUNT')) {
+      const options = part.amountCandidates ?? [];
+      const ar = lang === 'ar';
+      const label = parts.length > 1 || notes.length ? ` (${part.description})` : '';
+      const question = pf.includes('UNGROUNDED_AMOUNT') && options.length === 0
+        ? (ar ? 'المبلغ مش واضح في رسالتك. كام المبلغ بالظبط؟' : 'The amount is not clear in your message. How much exactly?')
+        : (ar ? `لقيت أكتر من مبلغ ومش هخمّن${label}. أنهي مبلغ هو مبلغ العملية؟` : `I found more than one amount and will not guess${label}. Which one is the amount of this entry?`);
+      const list = options.length ? `\n${options.map((o) => `• ${o}`).join('\n')}` : '';
+      return {
+        kind: 'clarify', via, reply: question + list,
+        pending: { kind: 'clarify', parts, index: i, field: 'amount', options, notes },
+      };
+    }
+    const resolved = resolveIntent(part, ledger, {
+      lang, now: c.now, ...(c.opts.defaultAccountId ? { defaultAccountId: c.opts.defaultAccountId } : {}),
+    });
+    if (resolved.status === 'invalid') return { kind: 'invalid', reply: resolved.message, via };
+    if (resolved.status === 'clarify') {
+      const list = resolved.options.length ? `\n${resolved.options.map((o) => `• ${o}`).join('\n')}` : '';
+      return {
+        kind: 'clarify', via, reply: resolved.question + list,
+        pending: { kind: 'clarify', parts, index: i, field: resolved.field, options: resolved.options, notes },
+      };
+    }
+    inputs.push(c.opts.messageId ? { ...resolved.input, idempotencyKey: `chat:${c.opts.messageId}:${i}` } : resolved.input);
+  }
+  try {
+    ledger.postBatch(inputs, { dryRun: true }); // surface funds/currency errors BEFORE asking the user to confirm anything
+  } catch (e) {
+    if (e instanceof LedgerError || e instanceof MoneyError) {
+      return { kind: 'invalid', reply: lang === 'ar' ? ledgerErrAr(e.code, e.message) : e.message, via };
+    }
+    throw e;
+  }
+  const flagList = [...flags];
+  const reasons = assessRisk(ledger, inputs, flagList, c);
+  if (reasons.length > 0 || notes.length > 0) {
+    return { ...confirmCard(ledger, inputs, flagList, notes, c), via };
+  }
+  return { ...executeConfirmed(ledger, { kind: 'confirm', action: 'post', inputs, flags: flagList, notes }, lang), via };
+}
+
+type Reason = RiskFlag | 'MULTI_ACCOUNT' | 'LARGE' | 'MOST_OF_BALANCE' | 'DUPLICATE';
+
+/** Central policy: anything listed here means "show a card and wait for yes". Nothing is recorded by guessing. */
+function assessRisk(ledger: Ledger, inputs: PostInput[], flags: RiskFlag[], c: { now: Date; opts: HandleOptions; currency: string }): Reason[] {
+  const reasons = new Set<Reason>(flags);
+  if (inputs.length > 1) reasons.add('MULTI_TX');
+  for (const input of inputs) {
+    if (input.type !== 'income' && input.type !== 'expense' && input.type !== 'transfer') continue;
+    if (input.type === 'transfer') reasons.add('MULTI_ACCOUNT');
+    const limit = c.opts.confirmAboveMinor ?? 500000n;
+    if (input.amount.currency === c.currency && input.amount.minor >= limit) reasons.add('LARGE');
+    if (input.type === 'expense' || input.type === 'transfer') {
+      const srcId = input.type === 'expense' ? input.accountId : input.fromAccountId;
+      const bal = ledger.balanceOf(srcId).minor;
+      const pct = c.opts.confirmShareOfBalancePct ?? 80n;
+      if (bal > 0n && input.amount.minor * 100n >= bal * pct) reasons.add('MOST_OF_BALANCE');
+    }
+    const dups = ledger.findNearDuplicates(input, { now: c.now }).filter((t) => !input.idempotencyKey || t.idempotencyKey !== input.idempotencyKey);
+    if (dups.length > 0) reasons.add('DUPLICATE');
+  }
+  return [...reasons];
+}
+
+const REASON_AR: Record<Reason, string> = {
+  MULTI_AMOUNT: 'فيه أكتر من مبلغ في رسالتك',
+  AMBIGUOUS_AMOUNT: 'مش متأكد أنهي مبلغ',
+  MULTI_TX: 'الرسالة فيها أكتر من معاملة',
+  UNGROUNDED_AMOUNT: 'المبلغ مش مكتوب في رسالتك',
+  MULTI_ACCOUNT: 'العملية بتأثر على أكتر من حساب',
+  LARGE: 'المبلغ كبير',
+  MOST_OF_BALANCE: 'المبلغ ده معظم رصيد الحساب',
+  DUPLICATE: 'فيه معاملة شبه دي اتسجلت من أقل من 10 دقايق، ممكن تكون تكرار',
+};
+const REASON_EN: Record<Reason, string> = {
+  MULTI_AMOUNT: 'your message has more than one amount',
+  AMBIGUOUS_AMOUNT: 'I am not sure which amount applies',
+  MULTI_TX: 'your message describes more than one entry',
+  UNGROUNDED_AMOUNT: 'the amount is not written in your message',
+  MULTI_ACCOUNT: 'this touches more than one account',
+  LARGE: 'this is a large amount',
+  MOST_OF_BALANCE: 'this is most of the account balance',
+  DUPLICATE: 'a similar entry was recorded in the last 10 minutes, it may be a duplicate',
+};
+
+function itemLine(ledger: Ledger, input: PostInput, lang: Lang): string {
+  const ar = lang === 'ar';
+  if (input.type !== 'income' && input.type !== 'expense' && input.type !== 'transfer') return input.type;
+  const amt = formatMoney(input.amount, { lang });
+  if (input.type === 'transfer') {
+    const f = ledger.getAccount(input.fromAccountId).name;
+    const t = ledger.getAccount(input.toAccountId).name;
+    return ar ? `تحويل ${amt} من ${f} إلى ${t}` : `Transfer ${amt} from ${f} to ${t}`;
+  }
+  const acct = ledger.getAccount(input.accountId).name;
+  const cat = catLabel(input.category ?? null, lang);
+  const what = input.type === 'income' ? (ar ? 'دخل' : 'Income') : ar ? 'مصروف' : 'Expense';
+  return ar ? `${what} ${amt} — ${cat} — ${input.type === 'income' ? 'إلى' : 'من'} ${acct}` : `${what} ${amt} — ${cat} — ${input.type === 'income' ? 'to' : 'from'} ${acct}`;
+}
+
+function confirmCard(
+  ledger: Ledger, inputs: PostInput[], flags: RiskFlag[], notes: string[],
+  c: { lang: Lang; now: Date; opts: HandleOptions; currency?: string },
+): ChatResult {
+  const { lang } = c;
+  const ar = lang === 'ar';
+  const reasons = assessRisk(ledger, inputs, flags, { now: c.now, opts: c.opts, currency: c.currency ?? c.opts.defaultCurrency ?? 'EGP' });
+  const R = ar ? REASON_AR : REASON_EN;
+  const lines = [
+    ar ? 'راجع قبل التسجيل (لسه مسجلتش حاجة):' : 'Please review (nothing recorded yet):',
+    ...inputs.map((i) => `• ${itemLine(ledger, i, lang)}`),
+    ...(notes.length ? ['', ...notes] : []),
+    ...(reasons.length ? ['', (ar ? 'سبب السؤال: ' : 'Why I am asking: ') + reasons.map((r) => R[r]).join(ar ? '، ' : '; ')] : []),
+    '',
+    ar ? 'اكتب "نعم" للتسجيل، "لا" للإلغاء، أو صحّح المبلغ (مثلاً: "لا، المبلغ 150 مش 120").' : 'Reply "yes" to record, "no" to cancel, or correct the amount (e.g. "no, it was 150 not 120").',
+  ];
+  return { kind: 'confirm', reply: lines.join('\n'), pending: { kind: 'confirm', action: 'post', inputs, flags, notes } };
+}
+
+const WRONG_MARK = new Set(['مش', 'بدل', 'بدلا', 'وليس', 'مش', 'not', 'instead']);
+const CORR_START = /^(لا|لأ|لا،|no|اقصد|قصدي|المبلغ|بل|غلط)(\s|$)/;
+
+/** "لا، المبلغ كان 150 مش 120" → swaps 120 for 150 in the proposal. Returns null when it is not a clear amount correction. */
+function applyCorrection(ledger: Ledger, p: Extract<Pending, { kind: 'confirm'; action: 'post' }>, text: string, now: Date): { inputs: PostInput[]; flags: RiskFlag[]; notes: string[] } | null {
+  const norm = normText(text);
+  const money = extractAmountTokens(text).filter((t) => t.isMoney);
+  if (money.length === 0) return null;
+  const prevWord = (idx: number): string => norm.slice(0, idx).trim().split(' ').pop() ?? '';
+  const wrong = money.filter((t) => WRONG_MARK.has(prevWord(t.index)));
+  const right = money.filter((t) => !WRONG_MARK.has(prevWord(t.index)));
+  if (right.length !== 1) return null;
+  if (wrong.length > 1) return null;
+  if (wrong.length === 0 && !(CORR_START.test(norm) && parseUtteranceRules(text, now, []) === null)) return null;
+  const to = right[0]!.amount;
+  const matches = (i: PostInput): boolean => {
+    if (i.type !== 'income' && i.type !== 'expense' && i.type !== 'transfer') return false;
+    if (wrong.length === 0) return true;
+    try {
+      return parseAmount(wrong[0]!.amount, i.amount.currency).minor === i.amount.minor;
+    } catch {
+      return false;
+    }
+  };
+  const targets = p.inputs.filter(matches);
+  if (targets.length !== 1) return null; // several candidates: do not guess which entry to change
+  let next: PostInput[];
+  try {
+    next = p.inputs.map((i) => {
+      if (i !== targets[0] || (i.type !== 'income' && i.type !== 'expense' && i.type !== 'transfer')) return i;
+      const amount = parseAmount(to, i.amount.currency);
+      if (amount.minor <= 0n) throw new MoneyError('INVALID_AMOUNT', 'amount');
+      return { ...i, amount };
+    });
+    ledger.postBatch(next, { dryRun: true });
+  } catch (e) {
+    if (e instanceof MoneyError || e instanceof LedgerError) return null;
+    throw e;
+  }
+  return { inputs: next, flags: p.flags, notes: p.notes };
 }
 
 function executeConfirmed(ledger: Ledger, p: Extract<Pending, { kind: 'confirm' }>, lang: Lang): ChatResult {
@@ -167,69 +358,15 @@ function executeConfirmed(ledger: Ledger, p: Extract<Pending, { kind: 'confirm' 
           : `Reversed "${orig?.description || orig?.type}". The original stays in your history with an offsetting entry.`,
       };
     }
-    const tx = ledger.post(p.input);
-    return { kind: 'recorded', tx, reply: describeTx(ledger, tx, lang) };
+    const txs = ledger.postBatch(p.inputs);
+    const reply = txs.length === 1 ? describeTx(ledger, txs[0]!, lang) : [lang === 'ar' ? `تم تسجيل ${txs.length} معاملات:` : `Recorded ${txs.length} entries:`, ...txs.map((t) => describeTx(ledger, t, lang))].join('\n\n');
+    return { kind: 'recorded', tx: txs[0]!, txs, reply };
   } catch (e) {
     if (e instanceof LedgerError || e instanceof MoneyError) {
       return { kind: 'invalid', reply: lang === 'ar' ? ledgerErrAr(e.code, e.message) : e.message };
     }
     throw e;
   }
-}
-
-function riskReason(ledger: Ledger, input: PostInput, o: HandleOptions, currency: string): 'large' | 'most_of_balance' | null {
-  if (input.type !== 'income' && input.type !== 'expense' && input.type !== 'transfer') return null;
-  const amount = input.amount;
-  const limit = o.confirmAboveMinor ?? 500000n;
-  if (amount.currency === currency && amount.minor >= limit) return 'large';
-  if (input.type === 'expense' || input.type === 'transfer') {
-    const srcId = input.type === 'expense' ? input.accountId : input.fromAccountId;
-    const bal = ledger.balanceOf(srcId).minor;
-    const pct = o.confirmShareOfBalancePct ?? 80n;
-    if (bal > 0n && amount.minor * 100n >= bal * pct) return 'most_of_balance';
-  }
-  return null;
-}
-
-function record(ledger: Ledger, intent: RecordIntent, c: { lang: Lang; now: Date; opts: HandleOptions; via: ChatResult['via']; currency: string }): ChatResult {
-  const { lang, via } = c;
-  const resolved = resolveIntent(intent, ledger, {
-    lang, now: c.now, ...(c.opts.defaultAccountId ? { defaultAccountId: c.opts.defaultAccountId } : {}),
-  });
-  if (resolved.status === 'invalid') return { kind: 'invalid', reply: resolved.message, via };
-  if (resolved.status === 'clarify') {
-    const list = resolved.options.length ? `\n${resolved.options.map((o) => `• ${o}`).join('\n')}` : '';
-    return { kind: 'clarify', reply: resolved.question + list, pending: { kind: 'clarify', intent, field: resolved.field }, via };
-  }
-  const input: PostInput = c.opts.messageId ? { ...resolved.input, idempotencyKey: `chat:${c.opts.messageId}` } : resolved.input;
-  try {
-    ledger.validate(input); // surface funds/currency errors BEFORE asking the user to confirm anything
-  } catch (e) {
-    if (e instanceof LedgerError || e instanceof MoneyError) {
-      return { kind: 'invalid', reply: lang === 'ar' ? ledgerErrAr(e.code, e.message) : e.message, via };
-    }
-    throw e;
-  }
-  const risk = riskReason(ledger, input, c.opts, c.currency);
-  if (risk) {
-    return { kind: 'confirm', via, pending: { kind: 'confirm', action: 'post', input }, reply: confirmText(ledger, input, risk, lang) };
-  }
-  return { ...executeConfirmed(ledger, { kind: 'confirm', action: 'post', input }, lang), via };
-}
-
-function confirmText(ledger: Ledger, input: PostInput, risk: 'large' | 'most_of_balance', lang: Lang): string {
-  if (input.type !== 'income' && input.type !== 'expense' && input.type !== 'transfer') return '';
-  const amt = formatMoney(input.amount, { lang });
-  const what = input.type === 'income' ? (lang === 'ar' ? 'دخل' : 'income') : input.type === 'expense' ? (lang === 'ar' ? 'مصروف' : 'an expense') : (lang === 'ar' ? 'تحويل' : 'a transfer');
-  const src = input.type === 'income' ? input.accountId : input.type === 'expense' ? input.accountId : input.fromAccountId;
-  const name = ledger.getAccount(src).name;
-  const bal = formatMoney(ledger.balanceOf(src), { lang });
-  const why = risk === 'large'
-    ? (lang === 'ar' ? 'المبلغ كبير' : 'This is a large amount')
-    : (lang === 'ar' ? 'المبلغ ده معظم رصيد الحساب' : 'This is most of the account balance');
-  return lang === 'ar'
-    ? `${why}. هتسجل ${what} ${amt} (الحساب: ${name}، رصيده الحالي ${bal}). تأكد؟ اكتب "نعم" أو "لا".`
-    : `${why}. Record ${what} of ${amt} (account: ${name}, balance ${bal})? Reply "yes" or "no".`;
 }
 
 function ledgerErrAr(code: string, fallback: string): string {
@@ -313,21 +450,22 @@ function answerQuery(
 }
 
 /** Tries to use a free-text reply as the missing piece. Returns null if it doesn't fit (treat as a new message). */
-function fillPending(ledger: Ledger, pending: Extract<Pending, { kind: 'clarify' }>, text: string): RecordIntent | null {
+function fillPending(ledger: Ledger, pending: Extract<Pending, { kind: 'clarify' }>, text: string, now: Date): { parts: RecordIntent[]; notes: string[] } | null {
   const answer = text.trim();
   if (!answer) return null;
+  const part = pending.parts[pending.index]!;
+  let patched: RecordIntent | null = null;
   if (pending.field === 'account' || pending.field === 'toAccount') {
     const found = ledger.findAccount(answer);
-    if (found.length !== 1) return null;
-    return { ...pending.intent, [pending.field]: found[0]!.name };
-  }
-  if (pending.field === 'amount') {
-    try {
-      parseAmount(answer, pending.intent.currency ?? 'EGP');
-      return { ...pending.intent, amount: answer };
-    } catch {
-      return null;
+    if (found.length === 1) patched = { ...part, [pending.field]: found[0]!.name };
+  } else if (pending.field === 'amount') {
+    // a plain amount answer ("120", "120 جنيه"); a whole new sentence with a verb is a new message instead
+    const money = extractAmountTokens(answer).filter((t) => t.isMoney);
+    if (money.length === 1 && parseUtteranceRules(answer, now, []) === null) {
+      const flags = (part.flags ?? []).filter((f) => f !== 'AMBIGUOUS_AMOUNT' && f !== 'UNGROUNDED_AMOUNT');
+      patched = { ...part, amount: money[0]!.amount, amountCandidates: [money[0]!.amount], flags };
     }
   }
-  return null;
+  if (!patched) return null;
+  return { parts: pending.parts.map((p, i) => (i === pending.index ? patched! : p)), notes: pending.notes };
 }

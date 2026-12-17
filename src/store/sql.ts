@@ -2,6 +2,7 @@
  * Local persistence on SQLite. Synchronous driver interface so the same code runs on
  * expo-sqlite (phone) and node:sqlite (tests). Amounts are stored as TEXT (exact bigint, no float).
  */
+import { LATEST_VERSION, buildMigrations, readVersion, runMigrations, type MigrationReport } from './migrations.ts';
 import {
   type Account, type AccountKind, type AuditEntry, type LedgerEvent, type Posting, type Transaction, type TxSource, type TxType,
   Ledger, type LedgerOptions,
@@ -17,7 +18,7 @@ export interface SqlDriver {
   transaction<T>(fn: () => T): T;
 }
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = LATEST_VERSION;
 
 export const SCHEMA = `
 create table if not exists meta (key text primary key, value text not null);
@@ -142,9 +143,19 @@ export class Repository {
     this.db = db;
   }
 
-  migrate(): void {
-    this.db.exec(SCHEMA);
-    this.db.run(`insert or ignore into meta (key, value) values ('schema_version', ?)`, [String(SCHEMA_VERSION)]);
+  /** Version stored on disk (0 = brand-new empty database). */
+  schemaVersion(): number {
+    return readVersion(this.db);
+  }
+
+  /** True when the database already holds user data that a pending migration would pass over. */
+  needsMigrationOfExistingData(): boolean {
+    const v = this.schemaVersion();
+    return v >= 1 && v < SCHEMA_VERSION;
+  }
+
+  migrate(now: () => Date = () => new Date()): MigrationReport {
+    return runMigrations(this.db, buildMigrations(SCHEMA), now);
   }
 
   // ----- ledger -----

@@ -54,7 +54,7 @@ export function ChatScreen(props: { svc: NeoService; rev: number; bump: () => vo
 
   let chips: string[] = [];
   if (pending?.kind === 'confirm') chips = ['نعم', 'لا'];
-  else if (pending?.kind === 'clarify' && (pending.field === 'account' || pending.field === 'toAccount')) chips = accounts.map((a) => a.name);
+  else if (pending?.kind === 'clarify') chips = pending.options;
   else if (accounts.length > 0) chips = EXAMPLES;
 
   return (

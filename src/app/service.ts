@@ -10,8 +10,8 @@ import { type Money, MoneyError, formatMoney, money, parseAmount } from '../engi
 import { projectMonthEnd, type MonthProjection } from '../engine/insights.ts';
 import { type ChatResult, type Pending, type BudgetPort, catLabel, handleMessage } from '../chat/handle.ts';
 import { type Lang } from '../ai/intent.ts';
-import { type Budget, type ChatRow, type Repository, type SqlDriver, Repository as Repo } from '../store/sql.ts';
-import { createBackup, restoreBackup } from '../store/backup.ts';
+import { type Budget, type ChatRow, type Repository, type SqlDriver, Repository as Repo, SCHEMA_VERSION } from '../store/sql.ts';
+import { createBackup, parseBackup, restoreBackup } from '../store/backup.ts';
 import { uuid } from '../engine/uuid.ts';
 
 export const DEFAULT_ACCOUNTS: { name: string; kind: AccountKind; aliases: string[] }[] = [
@@ -71,8 +71,19 @@ export class NeoService {
   }
 
   /** Opens the database, applies migrations, loads and verifies the ledger. Throws CORRUPT_DATA if disk data is inconsistent. */
+  /**
+   * Call BEFORE init(). If the database on disk is older than this app, returns a verified JSON backup of it
+   * (the caller must save it to a file first). Returns null when no migration is pending.
+   */
+  preMigrationBackup(): { json: string; fromVersion: number; toVersion: number } | null {
+    if (!this.repo.needsMigrationOfExistingData()) return null;
+    const json = createBackup(this.repo, this.clock());
+    parseBackup(json); // the snapshot must itself be restorable, otherwise we refuse to proceed
+    return { json, fromVersion: this.repo.schemaVersion(), toVersion: SCHEMA_VERSION };
+  }
+
   init(): void {
-    this.repo.migrate();
+    this.repo.migrate(this.clock);
     this.attach(this.repo.loadLedger({ now: this.clock }));
     this.currency = this.repo.getSetting('currency') ?? 'EGP';
   }
@@ -172,6 +183,11 @@ export class NeoService {
     return this.mutate(() => this.ledger.post({ ...input, source: input.source ?? 'manual' }));
   }
   /** Reverse with a reason. */
+  /** Live entries that look identical to `input` and were created in the last 10 minutes (read-only). */
+  findDuplicates(input: PostInput): Transaction[] {
+    return this.ledger.findNearDuplicates(input, { now: this.clock() });
+  }
+
   reverse(txId: string, reason: string): Transaction {
     return this.mutate(() => this.ledger.reverse(txId, reason, { source: 'manual' }));
   }
@@ -284,7 +300,16 @@ export class NeoService {
   }
 
   // ---------- chat ----------
-  async send(text: string): Promise<ChatResult> {
+  private sendQueue: Promise<unknown> = Promise.resolve();
+
+  /** Messages are processed strictly one at a time, so a double-tap can never race into two postings. */
+  send(text: string): Promise<ChatResult> {
+    const run = this.sendQueue.then(() => this.sendNow(text));
+    this.sendQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async sendNow(text: string): Promise<ChatResult> {
     const clean = text.trim();
     if (!clean) throw new MoneyError('EMPTY', 'empty message');
     const at = this.clock().toISOString();

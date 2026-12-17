@@ -13,11 +13,11 @@ declare module 'react' {
 declare module 'react-native' {
   export const View: any, Text: any, TextInput: any, ScrollView: any, Pressable: any, Modal: any, KeyboardAvoidingView: any,
     ActivityIndicator: any, SafeAreaView: any, StatusBar: any, StyleSheet: { create<T>(s: T): T }, Alert: { alert(...a: any[]): void },
-    Platform: { OS: string }, I18nManager: { isRTL: boolean };
+    Platform: { OS: string; Version: string | number }, I18nManager: { isRTL: boolean };
   export const FlatList: any;
   export type FlatList<T> = any;
 }
-declare module 'expo-sqlite' { export function openDatabaseSync(n: string): any; }
+declare module 'expo-sqlite' { export function openDatabaseSync(n: string): any; export function deleteDatabaseSync(n: string): void; }
 declare module 'expo-file-system';
 declare module 'expo-sharing';
 declare module 'expo-document-picker';

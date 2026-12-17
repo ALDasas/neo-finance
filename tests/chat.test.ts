@@ -55,7 +55,10 @@ test('ambiguous account → asks, records nothing, then completes from the answe
 
 test('withdrawal is a transfer, never an expense', async () => {
   const { ledger, cash, wallet } = setup({ twoAccounts: true });
-  const r = await handleMessage(ledger, 'سحبت 500 جنيه من المحفظة', { now: NOW });
+  const q = await handleMessage(ledger, 'سحبت 500 جنيه من المحفظة', { now: NOW });
+  assert.equal(q.kind, 'confirm'); // Phase 0: every transfer touches 2 accounts, so it is confirmed first
+  assert.equal(ledger.balanceOf(wallet!.id).minor, 200000n); // nothing moved yet
+  const r = await handleMessage(ledger, 'نعم', { now: NOW, pending: q.pending });
   assert.equal(r.kind, 'recorded');
   assert.equal(r.tx?.type, 'transfer');
   assert.equal(ledger.balanceOf(wallet!.id).minor, 150000n);
@@ -124,12 +127,16 @@ test('LLM intent still goes through validation and the engine', async () => {
     name: 'fake',
     extractIntent: async () => ({ kind: 'record', txType: 'expense', amount: '75.5', currency: 'EGP', account: 'Cash', category: 'transport', description: 'uber' }),
   };
-  const r = await handleMessage(ledger, 'whatever', { now: NOW, provider: llm });
+  const r = await handleMessage(ledger, 'uber 75.5', { now: NOW, provider: llm });
   assert.equal(r.via, 'llm');
+  assert.equal(ledger.balanceOf(cash.id).minor, 92450n);
+  // Phase 0: an amount that is NOT in the user's words is never recorded; we ask instead
+  const ungrounded = await handleMessage(ledger, 'whatever', { now: NOW, provider: llm });
+  assert.equal(ungrounded.kind, 'clarify');
   assert.equal(ledger.balanceOf(cash.id).minor, 92450n);
   // an LLM that claims a huge amount cannot bypass the funds rule
   const greedy: LlmProvider = { name: 'g', extractIntent: async () => ({ kind: 'record', txType: 'expense', amount: '99999', account: 'Cash' }) };
-  const r2 = await handleMessage(ledger, 'x', { now: NOW, provider: greedy });
+  const r2 = await handleMessage(ledger, 'spent 99999 cash', { now: NOW, provider: greedy });
   assert.equal(r2.kind, 'invalid');
 });
 

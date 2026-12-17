@@ -22,3 +22,12 @@ export async function pickBackupText(): Promise<string | null> {
   if (res.canceled || !res.assets?.[0]) return null;
   return FileSystem.readAsStringAsync(res.assets[0].uri, { encoding: FileSystem.EncodingType.UTF8 });
 }
+
+/** Writes a safety snapshot into the app's private document folder (survives app updates; never shared automatically). */
+export async function saveSnapshot(json: string, name: string): Promise<string> {
+  const uri = `${FileSystem.documentDirectory}${name}`;
+  await FileSystem.writeAsStringAsync(uri, json, { encoding: FileSystem.EncodingType.UTF8 });
+  const back = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.UTF8 });
+  if (back.length !== json.length) throw new Error('Snapshot verification failed');
+  return uri;
+}

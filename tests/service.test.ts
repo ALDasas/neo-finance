@@ -33,7 +33,10 @@ test('the spec phrases: income, expense with category, transfer — all through 
   assert.equal(done.tx?.category, 'transport');
   assert.equal(bal(svc, 'كاش'), 38000n);
 
-  const tr = await svc.send('حوّلت 300 من الكاش للمحفظة');
+  const ask = await svc.send('حوّلت 300 من الكاش للمحفظة');
+  assert.equal(ask.kind, 'confirm');
+  assert.equal(bal(svc, 'كاش'), 38000n); // not moved before confirmation
+  const tr = await svc.send('نعم');
   assert.equal(tr.kind, 'recorded');
   assert.equal(tr.tx?.type, 'transfer');
   assert.equal(bal(svc, 'كاش'), 8000n);
@@ -149,6 +152,7 @@ test('backup → wipe → restore reproduces every balance, budget and the audit
   a.svc.ensureDefaultAccounts();
   await a.svc.send('دخل لي 3000 جنيه في البنك');
   await a.svc.send('حولت 500 من البنك للمحفظة');
+  await a.svc.send('نعم');
   a.svc.setBudget('food', p('1500', 'EGP'));
   const backup = a.svc.exportBackup();
   const expected = a.svc.balances().map((r) => [r.account.name, r.balance.minor.toString()]);
@@ -243,4 +247,13 @@ test('month report numbers are explained from real data only', async () => {
   const r = svc.monthReport();
   assert.equal(r.income.minor, 0n);
   assert.equal(r.categories.length, 0);
+});
+
+test('double-tap: two identical messages sent at once never create two entries silently', async () => {
+  const { svc } = fresh();
+  svc.createAccount({ name: 'كاش', kind: 'cash', openingBalance: '1000' });
+  const [a, b] = await Promise.all([svc.send('صرفت 50 اكل من كاش'), svc.send('صرفت 50 اكل من كاش')]);
+  assert.equal(a.kind, 'recorded');
+  assert.equal(b.kind, 'confirm'); // second is held as a possible duplicate
+  assert.equal(bal(svc, 'كاش'), 95000n);
 });

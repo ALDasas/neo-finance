@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, SafeAreaView, StatusBar, Text, View } from 'react-native';
 import { NeoService } from './src/app/service.ts';
 import { openExpoDriver } from './src/platform/expoDriver.ts';
-import { pickBackupText } from './src/platform/files.ts';
+import { pickBackupText, saveSnapshot } from './src/platform/files.ts';
 import { AccountsScreen } from './src/ui/AccountsScreen.tsx';
 import { ChatScreen } from './src/ui/ChatScreen.tsx';
 import { MoreScreen } from './src/ui/MoreScreen.tsx';
@@ -30,14 +30,20 @@ export default function App() {
   const bump = useCallback(() => setRev((r) => r + 1), []);
 
   const open = useCallback(() => {
+    void (async () => {
     let svc: NeoService | null = null;
     try {
       svc = new NeoService(openExpoDriver());
+      // Updating the app must never put the user's data at risk: if the database needs an upgrade,
+      // a verified backup file is written FIRST. If that fails, we stop and do not migrate.
+      const pre = svc.preMigrationBackup();
+      if (pre) await saveSnapshot(pre.json, `neo-before-upgrade-v${pre.fromVersion}-to-v${pre.toVersion}.json`);
       svc.init();
       setBoot({ state: 'ready', svc });
     } catch (e) {
       setBoot({ state: 'error', message: e instanceof Error ? e.message : String(e), svc });
     }
+    })();
   }, []);
   useEffect(open, [open]);
 

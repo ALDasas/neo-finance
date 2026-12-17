@@ -1,0 +1,55 @@
+{
+  "note": "Genuine v1 database produced by pre-phase-0 code. Phase 0+ migrations must preserve all of this exactly.",
+  "schemaVersion": "1",
+  "balances": {
+    "3dad6426-aaef-4b1b-8039-7fc8bdd0987a": {
+      "name": "كاش",
+      "minor": "158000"
+    },
+    "a356fedf-a46a-4acf-a13d-2e6aad736579": {
+      "name": "المحفظة",
+      "minor": "120000"
+    },
+    "f316aa9e-ea7b-42e5-b8ba-2b5b66ebe712": {
+      "name": "البنك",
+      "minor": "1600050"
+    },
+    "0ee5b532-0d3c-4981-a32d-063082ba00ae": {
+      "name": "قرض صاحبي",
+      "minor": "-250000"
+    },
+    "66c224e2-4562-4944-b713-8eac5f203d25": {
+      "name": "ذهب",
+      "minor": "800000"
+    }
+  },
+  "txIds": [
+    "020adf0f-38e3-4c18-afd1-61bbe79c88c0",
+    "71d2cd1f-1d8d-44a5-9dc8-14a4f32d9be5",
+    "e8146a62-bec9-4518-9bba-c14e41550ecc",
+    "73eed5a8-9ca8-40c6-ac82-f4999ceb5c11",
+    "7c281033-af15-4299-a8b2-322aedccdb3b",
+    "5a81f458-9023-4879-ac9b-b12e8d8738c4",
+    "42bb740e-f31e-4017-b12a-de0bc1c925e3",
+    "e8246b14-8226-4bf8-8b0a-9cf0d279f816",
+    "0fc83afe-98a2-4695-a715-23a04e8a674b",
+    "854b9ead-762e-4570-9444-54188fda3dd5",
+    "4bc879f5-2914-42e1-a4f7-cc5c9ef7058b",
+    "065e7ab3-213b-4aca-b4fb-40309b32cd29",
+    "57c85575-2001-419d-9861-e3050e71dcb4"
+  ],
+  "txCount": 13,
+  "auditCount": 18,
+  "budgets": [
+    [
+      "food",
+      "200000"
+    ],
+    [
+      "transport",
+      "60000"
+    ]
+  ],
+  "chatCount": 8,
+  "integrityOk": true
+}

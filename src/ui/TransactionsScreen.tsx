@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, TextInput, View } from 'react-native';
-import { type Transaction } from '../engine/ledger.ts';
+import { type PostInput, type Transaction } from '../engine/ledger.ts';
 import { money, parseAmount } from '../engine/money.ts';
 import { type NeoService } from '../app/service.ts';
+import { uuid } from '../engine/uuid.ts';
 import { catLabel } from '../chat/handle.ts';
 import { Btn, Card, Chip, ChipRow, Empty, Field, Header, Sheet, T } from './components.tsx';
 import { C, R, S } from './theme.ts';
@@ -91,18 +92,30 @@ function TxForm(props: { svc: NeoService; visible: boolean; onClose: () => void;
   const [to, setTo] = useState<string | null>(null);
   const accounts = svc.accounts();
 
-  const reset = () => { setAmount(''); setDesc(''); setCat(null); setFrom(null); setTo(null); };
-  const save = () => {
+  // One key per form session: a double-tap on "save" can never create two entries.
+  const [formKey, setFormKey] = useState(() => `manual:${uuid()}`);
+  const reset = () => { setAmount(''); setDesc(''); setCat(null); setFrom(null); setTo(null); setFormKey(`manual:${uuid()}`); };
+  const save = (force = false) => {
     try {
       if (!from) throw new Error('اختار الحساب.');
       const acct = svc.engine.getAccount(from);
       const amt = parseAmount(amount, acct.currency);
+      let input: PostInput;
       if (type === 'transfer') {
         if (!to) throw new Error('اختار الحساب اللي هتحوّل ليه.');
-        svc.post({ type: 'transfer', fromAccountId: from, toAccountId: to, amount: amt, description: desc, source: 'manual' });
+        input = { type: 'transfer', fromAccountId: from, toAccountId: to, amount: amt, description: desc, source: 'manual', idempotencyKey: formKey };
       } else {
-        svc.post({ type, accountId: from, amount: amt, description: desc, ...(cat ? { category: cat } : {}), source: 'manual' });
+        input = { type, accountId: from, amount: amt, description: desc, ...(cat ? { category: cat } : {}), source: 'manual', idempotencyKey: formKey };
       }
+      const dups = force ? [] : svc.findDuplicates(input);
+      if (dups.length > 0) {
+        Alert.alert('معاملة شبه دي اتسجلت من شوية', 'فيه معاملة بنفس المبلغ والحساب اتسجلت من أقل من 10 دقايق. تسجل تاني؟', [
+          { text: 'لا', style: 'cancel' },
+          { text: 'سجّل برضه', onPress: () => save(true) },
+        ]);
+        return;
+      }
+      svc.post(input);
       reset();
       props.onDone();
     } catch (e) {
@@ -142,7 +155,7 @@ function TxForm(props: { svc: NeoService; visible: boolean; onClose: () => void;
         </View>
       )}
       <Field label="وصف (اختياري)" value={desc} onChangeText={setDesc} />
-      <Btn label="تسجيل" onPress={save} disabled={amount.trim() === '' || !from} />
+      <Btn label="تسجيل" onPress={() => save()} disabled={amount.trim() === '' || !from} />
     </Sheet>
   );
 }

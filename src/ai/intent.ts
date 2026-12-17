@@ -8,18 +8,35 @@ import { MoneyError, isSupportedCurrency, parseAmount } from '../engine/money.ts
 
 export type Lang = 'ar' | 'en';
 
+/**
+ * Why an interpretation must NOT be recorded silently.
+ * MULTI_AMOUNT: the sentence contains more than one money amount.
+ * AMBIGUOUS_AMOUNT: we cannot tell which amount belongs to the transaction (ask the user).
+ * MULTI_TX: the sentence describes more than one transaction.
+ * UNGROUNDED_AMOUNT: the amount does not appear in the user's own words (model output only).
+ */
+export type RiskFlag = 'MULTI_AMOUNT' | 'AMBIGUOUS_AMOUNT' | 'MULTI_TX' | 'UNGROUNDED_AMOUNT';
+
+export interface RecordIntent {
+  kind: 'record';
+  txType: 'income' | 'expense' | 'transfer';
+  amount: string;
+  currency: string | null;
+  account: string | null;
+  toAccount: string | null;
+  category: string | null;
+  description: string;
+  occurredAt: string | null;
+  /** Every money amount found in this part's text (display + clarification options). */
+  amountCandidates?: string[];
+  flags?: RiskFlag[];
+  /** Plain-language notes about parts of the sentence that were understood but NOT recorded (e.g. a balance statement). */
+  notes?: string[];
+}
+
 export type Intent =
-  | {
-      kind: 'record';
-      txType: 'income' | 'expense' | 'transfer';
-      amount: string;
-      currency: string | null;
-      account: string | null;
-      toAccount: string | null;
-      category: string | null;
-      description: string;
-      occurredAt: string | null;
-    }
+  | RecordIntent
+  | { kind: 'batch'; parts: RecordIntent[]; notes: string[]; flags: RiskFlag[] }
   | { kind: 'reverse_last' }
   | { kind: 'set_budget'; category: string | null; amount: string; currency: string | null }
   | { kind: 'query'; topic: 'balance' | 'spending' | 'budget' | 'other'; text: string }

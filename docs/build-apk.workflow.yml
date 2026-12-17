@@ -1,4 +1,6 @@
+
 name: Build NEO APK
+
 on:
   workflow_dispatch:
   push:
@@ -10,15 +12,26 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - name: Build APK
         run: bash scripts/build-apk.sh
+
+      - name: Print APK signing fingerprint and manifest flags
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          "$APKSIGNER" verify --print-certs dist/NEO.apk | grep -E "SHA-256|SHA-1" || true
+          echo "Same fingerprint across builds = the update installs over the old app and keeps its data."
+          grep -n "allowBackup" android/app/src/main/AndroidManifest.xml || true
+
       - uses: actions/upload-artifact@v4
         with:
           name: NEO-apk

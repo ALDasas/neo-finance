@@ -297,6 +297,60 @@ export class Ledger {
     return { reversal: rev, replacement: next };
   }
 
+  /**
+   * Posts several transactions all-or-nothing: each is validated against the balances left by the previous ones,
+   * and nothing is committed unless every one is valid. Per-input idempotency keys are honoured
+   * (an already-posted key is returned as-is and skipped).
+   */
+  postBatch(inputs: PostInput[], opts: { dryRun?: boolean } = {}): Transaction[] {
+    const scratch = new Map(this.bal);
+    const plan: { tx: Transaction | null; existing: Transaction | null }[] = [];
+    for (const input of inputs) {
+      const existingId = input.idempotencyKey ? this.idem.get(input.idempotencyKey) : undefined;
+      if (existingId) {
+        plan.push({ tx: null, existing: this.mustGet(existingId) });
+        continue;
+      }
+      const tx = this.build(input, scratch);
+      for (const p of tx.postings) scratch.set(p.accountId, (scratch.get(p.accountId) ?? 0n) + p.amountMinor);
+      plan.push({ tx, existing: null });
+    }
+    const out: Transaction[] = [];
+    if (opts.dryRun) return plan.map((s) => (s.existing ?? s.tx)!);
+    for (const step of plan) {
+      if (step.existing) {
+        out.push(step.existing);
+        continue;
+      }
+      this.commit(step.tx!, 'post', `${step.tx!.type} ${step.tx!.description}`.trim());
+      out.push(step.tx!);
+    }
+    return out;
+  }
+
+  /**
+   * Read-only: live (not reversed) transactions created within `windowMs` before `now` that have the same
+   * type, the same postings (accounts and amounts) and the same category as `input` would produce.
+   * Used to warn "this looks like something you just recorded" instead of silently recording it twice.
+   */
+  findNearDuplicates(input: PostInput, opts: { windowMs?: number; now?: Date } = {}): Transaction[] {
+    const windowMs = opts.windowMs ?? 10 * 60_000;
+    const nowMs = (opts.now ?? this.now()).getTime();
+    const probe = this.build({ ...input, idempotencyKey: undefined }, this.bal);
+    const key = (t: { type: string; postings: readonly Posting[]; category: string | null }): string =>
+      `${t.type}|${t.category ?? ''}|${t.postings.map((p) => `${p.accountId}:${p.amountMinor}`).join(',')}`;
+    const want = key(probe);
+    const hits: Transaction[] = [];
+    for (let i = this.txs.length - 1; i >= 0; i--) {
+      const t = this.txs[i]!;
+      const age = nowMs - Date.parse(t.createdAt);
+      if (age > windowMs) break; // txs are in creation order; older ones cannot match
+      if (this.reversedBy.has(t.id) || t.type === 'reversal') continue;
+      if (key(t) === want) hits.push(t);
+    }
+    return hits;
+  }
+
   // ---------- queries ----------
   getTransaction(id: string): Transaction | undefined {
     return this.txIndex.get(id);

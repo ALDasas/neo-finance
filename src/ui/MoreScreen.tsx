@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
 import { type NeoService } from '../app/service.ts';
 import { BackupError } from '../store/backup.ts';
 import { pickBackupText, shareBackup } from '../platform/files.ts';
+import { runInAppSelfTest } from '../platform/selfTest.ts';
 import { Btn, Card, Header, T } from './components.tsx';
 import { C, S } from './theme.ts';
 import { ROW } from './rtl.ts';
@@ -93,6 +94,20 @@ export function MoreScreen(props: { svc: NeoService; rev: number; bump: () => vo
           {busy ? <ActivityIndicator color={C.green} /> : null}
           <Btn label="تصدير نسخة احتياطية" onPress={() => void doExport()} disabled={busy} />
           <Btn kind="ghost" label="استعادة من نسخة" onPress={() => void doRestore()} disabled={busy} />
+        </Card>
+
+        <T size={16} bold style={{ marginTop: S.lg }}>فحص قاعدة البيانات</T>
+        <Card>
+          <T size={13} color={C.muted}>بيجرّب قاعدة SQLite على موبايلك بقاعدة مؤقتة منفصلة، ومبيلمسش بياناتك.</T>
+          <Btn kind="ghost" label="شغّل الفحص" onPress={() => {
+            try {
+              const r = runInAppSelfTest();
+              const bad = r.results.filter((x) => !x.ok);
+              Alert.alert(bad.length === 0 ? 'الفحص نجح ✅' : 'الفحص فشل ❌', `${r.env}\n` + r.results.map((x) => `${x.ok ? '✓' : '✗'} ${x.name}${x.ok ? '' : ': ' + x.detail}`).join('\n'));
+            } catch (e) {
+              Alert.alert('الفحص وقف', e instanceof Error ? e.message : String(e));
+            }
+          }} />
         </Card>
 
         <T size={16} bold style={{ marginTop: S.lg }}>عن NEO</T>

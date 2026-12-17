@@ -6,159 +6,159 @@ TAP version 13
 # Subtest: extractAmountTokens: finds every amount, ignores durations/quantities
 ok 1 - extractAmountTokens: finds every amount, ignores durations/quantities
   ---
-  duration_ms: 1.67165
+  duration_ms: 2.742859
   type: 'test'
   ...
 # Subtest: REGRESSION 1: "كان معايا 500 واشتريت حاجات للبيت بـ120" never records 500
 ok 2 - REGRESSION 1: "كان معايا 500 واشتريت حاجات للبيت بـ120" never records 500
   ---
-  duration_ms: 3.339545
+  duration_ms: 3.300944
   type: 'test'
   ...
 # Subtest: REGRESSION 2: expense + sale in one sentence becomes two entries needing confirmation
 ok 3 - REGRESSION 2: expense + sale in one sentence becomes two entries needing confirmation
   ---
-  duration_ms: 1.913028
+  duration_ms: 1.835372
   type: 'test'
   ...
 # Subtest: batch is all-or-nothing: a failing second entry records nothing
 ok 4 - batch is all-or-nothing: a failing second entry records nothing
   ---
-  duration_ms: 0.545765
+  duration_ms: 0.723763
   type: 'test'
   ...
 # Subtest: two amounts in one clause: ask which one, never pick the first
 ok 5 - two amounts in one clause: ask which one, never pick the first
   ---
-  duration_ms: 0.657004
+  duration_ms: 0.652859
   type: 'test'
   ...
 # Subtest: correction before execution: "لا، المبلغ كان 150 مش 120"
 ok 6 - correction before execution: "لا، المبلغ كان 150 مش 120"
   ---
-  duration_ms: 0.761357
+  duration_ms: 0.60029
   type: 'test'
   ...
 # Subtest: single clear expense is still recorded directly (no needless friction)
 ok 7 - single clear expense is still recorded directly (no needless friction)
   ---
-  duration_ms: 0.336262
+  duration_ms: 0.356315
   type: 'test'
   ...
 # Subtest: balance statement alone is not a transaction
 ok 8 - balance statement alone is not a transaction
   ---
-  duration_ms: 0.099513
+  duration_ms: 0.110271
   type: 'test'
   ...
 # Subtest: budget with two amounts is not guessed
 ok 9 - budget with two amounts is not guessed
   ---
-  duration_ms: 0.24353
+  duration_ms: 0.172049
   type: 'test'
   ...
 # Subtest: duplicate protection: identical entry within minutes needs confirmation
 ok 10 - duplicate protection: identical entry within minutes needs confirmation
   ---
-  duration_ms: 0.701803
+  duration_ms: 0.733375
   type: 'test'
   ...
 # Subtest: same messageId retried is idempotent
 ok 11 - same messageId retried is idempotent
   ---
-  duration_ms: 0.578476
+  duration_ms: 0.41115
   type: 'test'
   ...
 # Subtest: findNearDuplicates ignores reversed entries and old ones
 ok 12 - findNearDuplicates ignores reversed entries and old ones
   ---
-  duration_ms: 0.245418
+  duration_ms: 0.28286
   type: 'test'
   ...
 # Subtest: Egyptian Arabic expense is recorded via the engine and reply reflects verified balance
 ok 13 - Egyptian Arabic expense is recorded via the engine and reply reflects verified balance
   ---
-  duration_ms: 3.683425
+  duration_ms: 7.914208
   type: 'test'
   ...
 # Subtest: Arabic-Indic digits and income phrasing
 ok 14 - Arabic-Indic digits and income phrasing
   ---
-  duration_ms: 0.661748
+  duration_ms: 0.565778
   type: 'test'
   ...
 # Subtest: ambiguous account → asks, records nothing, then completes from the answer
 ok 15 - ambiguous account → asks, records nothing, then completes from the answer
   ---
-  duration_ms: 1.516005
+  duration_ms: 5.862992
   type: 'test'
   ...
 # Subtest: withdrawal is a transfer, never an expense
 ok 16 - withdrawal is a transfer, never an expense
   ---
-  duration_ms: 0.890022
+  duration_ms: 0.909713
   type: 'test'
   ...
 # Subtest: insufficient funds: no record, honest reply
 ok 17 - insufficient funds: no record, honest reply
   ---
-  duration_ms: 0.402485
+  duration_ms: 0.402395
   type: 'test'
   ...
 # Subtest: English phrasing and undo with audit trail
 ok 18 - English phrasing and undo with audit trail
   ---
-  duration_ms: 0.608205
+  duration_ms: 0.58093
   type: 'test'
   ...
 # Subtest: retrying the same message id does not double-post
 ok 19 - retrying the same message id does not double-post
   ---
-  duration_ms: 0.606324
+  duration_ms: 0.516752
   type: 'test'
   ...
 # Subtest: balance and spending questions are answered from engine data
 ok 20 - balance and spending questions are answered from engine data
   ---
-  duration_ms: 0.785991
+  duration_ms: 0.7476
   type: 'test'
   ...
 # Subtest: unclear text is not guessed into a transaction
 ok 21 - unclear text is not guessed into a transaction
   ---
-  duration_ms: 0.281825
+  duration_ms: 0.367302
   type: 'test'
   ...
 # Subtest: malformed LLM output is rejected and rules take over
 ok 22 - malformed LLM output is rejected and rules take over
   ---
-  duration_ms: 0.818301
+  duration_ms: 0.817146
   type: 'test'
   ...
 # Subtest: LLM intent still goes through validation and the engine
 ok 23 - LLM intent still goes through validation and the engine
   ---
-  duration_ms: 0.477572
+  duration_ms: 0.548413
   type: 'test'
   ...
 # Subtest: OpenAI-compatible provider: request shape and parsing (mock transport)
 ok 24 - OpenAI-compatible provider: request shape and parsing (mock transport)
   ---
-  duration_ms: 0.816148
+  duration_ms: 0.751473
   type: 'test'
   ...
 # Subtest: rules parser: yesterday date and category hints
 ok 25 - rules parser: yesterday date and category hints
   ---
-  duration_ms: 0.162604
+  duration_ms: 0.149181
   type: 'test'
   ...
-# (node:1159) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (node:983) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: SQL driver conformance suite passes on node:sqlite (same suite runs in-app on expo-sqlite)
 ok 26 - SQL driver conformance suite passes on node:sqlite (same suite runs in-app on expo-sqlite)
   ---
-  duration_ms: 6.248667
+  duration_ms: 5.949088
   type: 'test'
   ...
 # Subtest: round-up: 43 with step 10 saves 7; exact multiples save 0
@@ -170,367 +170,397 @@ ok 27 - round-up: 43 with step 10 saves 7; exact multiples save 0
 # Subtest: wealth simulator is deterministic and labelled as a projection
 ok 28 - wealth simulator is deterministic and labelled as a projection
   ---
-  duration_ms: 0.730573
+  duration_ms: 0.702648
   type: 'test'
   ...
 # Subtest: goal ETA rounds up and handles bad rates
 ok 29 - goal ETA rounds up and handles bad rates
   ---
-  duration_ms: 0.116044
+  duration_ms: 0.113146
   type: 'test'
   ...
 # Subtest: month-end projection: pace x remaining days, with assumptions and confidence
 ok 30 - month-end projection: pace x remaining days, with assumptions and confidence
   ---
-  duration_ms: 2.587846
+  duration_ms: 2.508524
   type: 'test'
   ...
 # Subtest: a new user with almost no data gets LOW confidence, not a confident number
 ok 31 - a new user with almost no data gets LOW confidence, not a confident number
   ---
-  duration_ms: 0.202184
+  duration_ms: 0.190073
   type: 'test'
   ...
 # Subtest: income and expense update balances exactly
 ok 32 - income and expense update balances exactly
   ---
-  duration_ms: 1.881725
+  duration_ms: 1.984733
   type: 'test'
   ...
 # Subtest: transfers are not income or expense and conserve money
 ok 33 - transfers are not income or expense and conserve money
   ---
-  duration_ms: 1.496092
+  duration_ms: 1.202689
   type: 'test'
   ...
 # Subtest: cannot spend more than the account holds; nothing is recorded on failure
 ok 34 - cannot spend more than the account holds; nothing is recorded on failure
   ---
-  duration_ms: 0.602441
+  duration_ms: 0.424981
   type: 'test'
   ...
 # Subtest: allowNegative accounts may overdraw
 ok 35 - allowNegative accounts may overdraw
   ---
-  duration_ms: 0.17742
+  duration_ms: 0.175852
   type: 'test'
   ...
 # Subtest: reversal restores balance, keeps history, and is audited
 ok 36 - reversal restores balance, keeps history, and is audited
   ---
-  duration_ms: 0.402583
+  duration_ms: 0.410829
   type: 'test'
   ...
 # Subtest: correction is atomic: a bad replacement leaves everything untouched
 ok 37 - correction is atomic: a bad replacement leaves everything untouched
   ---
-  duration_ms: 0.360852
+  duration_ms: 0.427713
   type: 'test'
   ...
 # Subtest: idempotency key prevents double posting on retry
 ok 38 - idempotency key prevents double posting on retry
   ---
-  duration_ms: 0.120272
+  duration_ms: 0.14249
   type: 'test'
   ...
 # Subtest: liabilities: paying a loan is a transfer; net worth = assets - debt
 ok 39 - liabilities: paying a loan is a transfer; net worth = assets - debt
   ---
-  duration_ms: 0.275417
+  duration_ms: 0.286873
   type: 'test'
   ...
 # Subtest: net worth never guesses exchange rates
 ok 40 - net worth never guesses exchange rates
   ---
-  duration_ms: 0.4872
+  duration_ms: 0.470501
   type: 'test'
   ...
 # Subtest: cross-currency transfer demands the received amount
 ok 41 - cross-currency transfer demands the received amount
   ---
-  duration_ms: 0.408574
+  duration_ms: 0.392495
   type: 'test'
   ...
 # Subtest: input validation
 ok 42 - input validation
   ---
-  duration_ms: 0.617417
+  duration_ms: 0.477941
   type: 'test'
   ...
 # Subtest: adjustment is the only way to fix drift after activity
 ok 43 - adjustment is the only way to fix drift after activity
   ---
-  duration_ms: 0.196741
+  duration_ms: 0.176351
   type: 'test'
   ...
 # Subtest: history objects are frozen
 ok 44 - history objects are frozen
   ---
-  duration_ms: 0.124573
+  duration_ms: 0.089909
   type: 'test'
   ...
 # Subtest: alias lookup tolerates Arabic variants and "ال"
 ok 45 - alias lookup tolerates Arabic variants and "ال"
   ---
-  duration_ms: 0.283659
+  duration_ms: 0.218411
   type: 'test'
   ...
-# (node:1180) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (node:1004) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: fixture is the genuine, untouched v1 database
 ok 46 - fixture is the genuine, untouched v1 database
   ---
-  duration_ms: 1.045901
+  duration_ms: 1.091008
   type: 'test'
   ...
 # Subtest: upgrading a real v1 database preserves every balance, transaction, audit entry, budget and chat message
 ok 47 - upgrading a real v1 database preserves every balance, transaction, audit entry, budget and chat message
   ---
-  duration_ms: 9.364106
+  duration_ms: 10.915183
   type: 'test'
   ...
 # Subtest: the upgraded database keeps working and a second start changes nothing
 ok 48 - the upgraded database keeps working and a second start changes nothing
   ---
-  duration_ms: 9.693867
+  duration_ms: 7.466718
   type: 'test'
   ...
 # Subtest: a brand-new database needs no backup and reaches the latest version
 ok 49 - a brand-new database needs no backup and reaches the latest version
   ---
-  duration_ms: 0.823775
+  duration_ms: 0.829258
   type: 'test'
   ...
 # Subtest: a failing migration rolls back completely and leaves the data and version untouched
 ok 50 - a failing migration rolls back completely and leaves the data and version untouched
   ---
-  duration_ms: 2.290207
+  duration_ms: 2.307403
   type: 'test'
   ...
 # Subtest: a database from a NEWER app version is refused and not modified
 ok 51 - a database from a NEWER app version is refused and not modified
   ---
-  duration_ms: 0.850884
+  duration_ms: 0.820375
   type: 'test'
   ...
 # Subtest: backup recovery: the pre-upgrade safety backup restores into an empty app with identical data
 ok 52 - backup recovery: the pre-upgrade safety backup restores into an empty app with identical data
   ---
-  duration_ms: 5.458346
+  duration_ms: 5.237314
   type: 'test'
   ...
-# Subtest: backup recovery: a tampered safety backup is rejected, never half-restored
-ok 53 - backup recovery: a tampered safety backup is rejected, never half-restored
+# Subtest: tamper detection: amount edited inside the backup file without fixing the checksum is rejected (CHECKSUM)
+ok 53 - tamper detection: amount edited inside the backup file without fixing the checksum is rejected (CHECKSUM)
   ---
-  duration_ms: 3.600348
+  duration_ms: 6.130955
+  type: 'test'
+  ...
+# Subtest: tamper detection: one leg of a transfer edited AND checksum re-computed is still rejected (INTEGRITY)
+ok 54 - tamper detection: one leg of a transfer edited AND checksum re-computed is still rejected (INTEGRITY)
+  ---
+  duration_ms: 6.105419
+  type: 'test'
+  ...
+# Subtest: KNOWN LIMIT (documented): a self-consistent edit with a re-computed checksum cannot be detected by a keyless checksum
+ok 55 - KNOWN LIMIT (documented): a self-consistent edit with a re-computed checksum cannot be detected by a keyless checksum
+  ---
+  duration_ms: 5.059691
+  type: 'test'
+  ...
+# Subtest: tamper detection: one leg of a transfer edited directly in the SQLite file is detected on startup (CORRUPT_DATA)
+ok 56 - tamper detection: one leg of a transfer edited directly in the SQLite file is detected on startup (CORRUPT_DATA)
+  ---
+  duration_ms: 3.025734
+  type: 'test'
+  ...
+# Subtest: the SQL triggers refuse the same edit when the purge switch is off (normal operation)
+ok 57 - the SQL triggers refuse the same edit when the purge switch is off (normal operation)
+  ---
+  duration_ms: 0.608309
+  type: 'test'
+  ...
+# Subtest: the original v1 fixture is never modified by any of the tamper tests
+ok 58 - the original v1 fixture is never modified by any of the tamper tests
+  ---
+  duration_ms: 0.213505
   type: 'test'
   ...
 # Subtest: self-test isolation: the in-app self-test can only ever open throw-away databases
-ok 54 - self-test isolation: the in-app self-test can only ever open throw-away databases
+ok 59 - self-test isolation: the in-app self-test can only ever open throw-away databases
   ---
-  duration_ms: 0.423403
+  duration_ms: 0.378916
   type: 'test'
   ...
 # Subtest: parses plain, comma and Arabic-Indic amounts exactly
-ok 55 - parses plain, comma and Arabic-Indic amounts exactly
+ok 60 - parses plain, comma and Arabic-Indic amounts exactly
   ---
-  duration_ms: 0.885558
+  duration_ms: 0.853883
   type: 'test'
   ...
 # Subtest: rejects precision loss instead of rounding silently
-ok 56 - rejects precision loss instead of rounding silently
+ok 61 - rejects precision loss instead of rounding silently
   ---
-  duration_ms: 0.387884
+  duration_ms: 0.414244
   type: 'test'
   ...
 # Subtest: no floating point drift: 0.1 + 0.2 === 0.3 in minor units
-ok 57 - no floating point drift: 0.1 + 0.2 === 0.3 in minor units
+ok 62 - no floating point drift: 0.1 + 0.2 === 0.3 in minor units
   ---
-  duration_ms: 0.142571
+  duration_ms: 0.139048
   type: 'test'
   ...
 # Subtest: currency mixing is refused
-ok 58 - currency mixing is refused
+ok 63 - currency mixing is refused
   ---
-  duration_ms: 0.087234
+  duration_ms: 0.113822
   type: 'test'
   ...
 # Subtest: formatting: English, Arabic, Arabic digits, negatives
-ok 59 - formatting: English, Arabic, Arabic digits, negatives
+ok 64 - formatting: English, Arabic, Arabic digits, negatives
   ---
-  duration_ms: 0.250587
+  duration_ms: 0.256274
   type: 'test'
   ...
 # Subtest: rounding is half away from zero
-ok 60 - rounding is half away from zero
+ok 65 - rounding is half away from zero
   ---
-  duration_ms: 0.101672
+  duration_ms: 0.102728
   type: 'test'
   ...
 # Subtest: conversion uses explicit rate and target scale
-ok 61 - conversion uses explicit rate and target scale
+ok 66 - conversion uses explicit rate and target scale
   ---
-  duration_ms: 0.266544
+  duration_ms: 0.292154
   type: 'test'
   ...
 # Subtest: sub works
-ok 62 - sub works
+ok 67 - sub works
   ---
-  duration_ms: 0.083933
+  duration_ms: 0.086698
   type: 'test'
   ...
 # Subtest: the three phrases from the product brief
-ok 63 - the three phrases from the product brief
+ok 68 - the three phrases from the product brief
   ---
-  duration_ms: 3.845118
+  duration_ms: 3.236922
   type: 'test'
   ...
 # Subtest: transfer direction is read from من / إلى / ل, in either word order
-ok 64 - transfer direction is read from من / إلى / ل, in either word order
+ok 69 - transfer direction is read from من / إلى / ل, in either word order
   ---
-  duration_ms: 0.634914
+  duration_ms: 0.710711
   type: 'test'
   ...
 # Subtest: cash withdrawal is a transfer into cash, not an expense
-ok 65 - cash withdrawal is a transfer into cash, not an expense
+ok 70 - cash withdrawal is a transfer into cash, not an expense
   ---
-  duration_ms: 0.280024
+  duration_ms: 0.217293
   type: 'test'
   ...
 # Subtest: income and expense mention an account
-ok 66 - income and expense mention an account
+ok 71 - income and expense mention an account
   ---
-  duration_ms: 0.383272
+  duration_ms: 0.411309
   type: 'test'
   ...
 # Subtest: "الف" multiplies exactly, with no floating point
-ok 67 - "الف" multiplies exactly, with no floating point
+ok 72 - "الف" multiplies exactly, with no floating point
   ---
-  duration_ms: 1.104972
+  duration_ms: 0.988638
   type: 'test'
   ...
 # Subtest: decimal amounts keep their decimals (regression: "99.50" must not become 99)
-ok 68 - decimal amounts keep their decimals (regression: "99.50" must not become 99)
+ok 73 - decimal amounts keep their decimals (regression: "99.50" must not become 99)
   ---
-  duration_ms: 0.493286
+  duration_ms: 0.405966
   type: 'test'
   ...
 # Subtest: Arabic-Indic digits are understood
-ok 69 - Arabic-Indic digits are understood
+ok 74 - Arabic-Indic digits are understood
   ---
-  duration_ms: 0.195082
+  duration_ms: 0.221978
   type: 'test'
   ...
 # Subtest: queries and budgets
-ok 70 - queries and budgets
+ok 75 - queries and budgets
   ---
-  duration_ms: 0.173576
+  duration_ms: 0.32147
   type: 'test'
   ...
 # Subtest: what it does NOT understand it refuses to guess
-ok 71 - what it does NOT understand it refuses to guess
+ok 76 - what it does NOT understand it refuses to guess
   ---
-  duration_ms: 0.865137
+  duration_ms: 0.302003
   type: 'test'
   ...
 # Subtest: an account name inside a longer word is not mistaken for the account
-ok 72 - an account name inside a longer word is not mistaken for the account
+ok 77 - an account name inside a longer word is not mistaken for the account
   ---
-  duration_ms: 0.371786
+  duration_ms: 0.426807
   type: 'test'
   ...
-# (node:1201) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (node:1025) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: the spec phrases: income, expense with category, transfer — all through chat, all persisted
-ok 73 - the spec phrases: income, expense with category, transfer — all through chat, all persisted
+ok 78 - the spec phrases: income, expense with category, transfer — all through chat, all persisted
   ---
-  duration_ms: 10.893182
+  duration_ms: 9.618893
   type: 'test'
   ...
 # Subtest: data survives closing and reopening the app (file-backed SQLite)
-ok 74 - data survives closing and reopening the app (file-backed SQLite)
+ok 79 - data survives closing and reopening the app (file-backed SQLite)
   ---
-  duration_ms: 12.308557
+  duration_ms: 9.57168
   type: 'test'
   ...
 # Subtest: large amounts and "most of the balance" need confirmation; "لا" records nothing
-ok 75 - large amounts and "most of the balance" need confirmation; "لا" records nothing
+ok 80 - large amounts and "most of the balance" need confirmation; "لا" records nothing
   ---
-  duration_ms: 1.93586
+  duration_ms: 1.633483
   type: 'test'
   ...
 # Subtest: undo asks first, then reverses with an audit trail
-ok 76 - undo asks first, then reverses with an audit trail
+ok 81 - undo asks first, then reverses with an audit trail
   ---
-  duration_ms: 1.761213
+  duration_ms: 1.572227
   type: 'test'
   ...
 # Subtest: budgets: set via chat, tracked against real spending, state flips to over
-ok 77 - budgets: set via chat, tracked against real spending, state flips to over
+ok 82 - budgets: set via chat, tracked against real spending, state flips to over
   ---
-  duration_ms: 3.577244
+  duration_ms: 2.994912
   type: 'test'
   ...
 # Subtest: debts and assets: borrowing and repaying never touch income/expense
-ok 78 - debts and assets: borrowing and repaying never touch income/expense
+ok 83 - debts and assets: borrowing and repaying never touch income/expense
   ---
-  duration_ms: 1.651812
+  duration_ms: 1.577128
   type: 'test'
   ...
 # Subtest: reconcile creates an adjustment, not a silent edit
-ok 79 - reconcile creates an adjustment, not a silent edit
+ok 84 - reconcile creates an adjustment, not a silent edit
   ---
-  duration_ms: 1.151401
+  duration_ms: 1.094664
   type: 'test'
   ...
 # Subtest: backup → wipe → restore reproduces every balance, budget and the audit log
-ok 80 - backup → wipe → restore reproduces every balance, budget and the audit log
+ok 85 - backup → wipe → restore reproduces every balance, budget and the audit log
   ---
-  duration_ms: 5.169359
+  duration_ms: 4.872074
   type: 'test'
   ...
 # Subtest: restore rejects corrupt, tampered and wrong-version files WITHOUT touching existing data
-ok 81 - restore rejects corrupt, tampered and wrong-version files WITHOUT touching existing data
+ok 86 - restore rejects corrupt, tampered and wrong-version files WITHOUT touching existing data
   ---
-  duration_ms: 3.453267
+  duration_ms: 3.074617
   type: 'test'
   ...
 # Subtest: the database itself refuses to rewrite or delete ledger rows
-ok 82 - the database itself refuses to rewrite or delete ledger rows
+ok 87 - the database itself refuses to rewrite or delete ledger rows
   ---
-  duration_ms: 1.331111
+  duration_ms: 1.205583
   type: 'test'
   ...
 # Subtest: a failed disk write rolls memory back: the screen never shows unsaved money
-ok 83 - a failed disk write rolls memory back: the screen never shows unsaved money
+ok 88 - a failed disk write rolls memory back: the screen never shows unsaved money
   ---
-  duration_ms: 1.33378
+  duration_ms: 1.166894
   type: 'test'
   ...
 # Subtest: a database damaged outside the app is detected on startup, not silently loaded
-ok 84 - a database damaged outside the app is detected on startup, not silently loaded
+ok 89 - a database damaged outside the app is detected on startup, not silently loaded
   ---
-  duration_ms: 6.913395
+  duration_ms: 5.237999
   type: 'test'
   ...
 # Subtest: month report numbers are explained from real data only
-ok 85 - month report numbers are explained from real data only
+ok 90 - month report numbers are explained from real data only
   ---
-  duration_ms: 0.979185
+  duration_ms: 0.851804
   type: 'test'
   ...
 # Subtest: double-tap: two identical messages sent at once never create two entries silently
-ok 86 - double-tap: two identical messages sent at once never create two entries silently
+ok 91 - double-tap: two identical messages sent at once never create two entries silently
   ---
-  duration_ms: 1.365469
+  duration_ms: 1.238979
   type: 'test'
   ...
-1..86
-# tests 86
+1..91
+# tests 91
 # suites 0
-# pass 86
+# pass 91
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1049.049371
+# duration_ms 1017.243741

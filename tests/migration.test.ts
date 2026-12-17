@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { NeoService } from '../src/app/service.ts';
 import { MigrationError, buildMigrations, readVersion, runMigrations } from '../src/store/migrations.ts';
 import { SCHEMA, SCHEMA_VERSION } from '../src/store/sql.ts';
-import { parseBackup } from '../src/store/backup.ts';
+import { BackupError, checksum, parseBackup } from '../src/store/backup.ts';
 import { nodeDriver } from './helpers.ts';
 
 const FIX = new URL('./fixtures/', import.meta.url).pathname;
@@ -113,14 +113,106 @@ test('backup recovery: the pre-upgrade safety backup restores into an empty app 
   assert.equal(fresh.engine.verifyIntegrity().ok, true);
 });
 
-test('backup recovery: a tampered safety backup is rejected, never half-restored', () => {
+// ---- tamper detection -------------------------------------------------------------------------------------
+// Stored format (verified): file = {"checksum": <FNV-1a64 of body>, "body": "<JSON string>"};
+// body.transactions[i].postings[j].amount is a decimal string of minor units, e.g. {"accountId":"3dad…","amount":"200000"}.
+
+/** Edits the first posting amount of the first transaction by parsing the real structure (no string matching). */
+function editAmount(json: string, to: string, opts: { fixChecksum: boolean; txType?: string }): { json: string; from: string } {
+  const outer = JSON.parse(json) as { checksum: string; body: string };
+  const body = JSON.parse(outer.body) as { transactions: { type: string; postings: { amount: string }[] }[] };
+  const tx = opts.txType ? body.transactions.find((t) => t.type === opts.txType)! : body.transactions[0]!;
+  const posting = tx.postings[0]!;
+  const from = posting.amount;
+  assert.notEqual(from, to, 'the edit must really change the stored amount');
+  posting.amount = to;
+  const newBody = JSON.stringify(body);
+  assert.notEqual(newBody, outer.body, 'the body must really differ');
+  return { json: JSON.stringify({ checksum: opts.fixChecksum ? checksum(newBody) : outer.checksum, body: newBody }), from };
+}
+
+/** Everything observable about the destination app: if this is identical, nothing was written. */
+function snapshot(svc: NeoService, drv: ReturnType<typeof nodeDriver>) {
+  const tables = ['accounts', 'transactions', 'postings', 'audit_log', 'budgets', 'chat_messages', 'settings', 'meta'];
+  const rows: Record<string, string> = {};
+  for (const t of tables) {
+    try {
+      rows[t] = createHash('sha256').update(JSON.stringify(drv.all(`select * from ${t} order by 1, 2`), (_k, v) => (typeof v === 'bigint' ? v.toString() : v))).digest('hex');
+    } catch { rows[t] = 'n/a'; }
+  }
+  return {
+    rows,
+    balances: svc.balances().map((r) => [r.account.id, r.balance.minor.toString()]),
+    txIds: svc.engine.history().map((t) => t.id),
+    audit: svc.engine.auditLog().length,
+  };
+}
+
+/** A destination that already holds real data (the migrated v1 database), so "unchanged" is a meaningful claim. */
+function destinationWithData() {
+  const drv = nodeDriver(copyOfV1());
+  const svc = new NeoService(drv, { now: () => NOW });
+  svc.init();
+  return { drv, svc };
+}
+
+test('tamper detection: amount edited inside the backup file without fixing the checksum is rejected (CHECKSUM)', () => {
   const pre = new NeoService(nodeDriver(copyOfV1()), { now: () => NOW }).preMigrationBackup()!;
-  const bad = pre.json.replace('\\"amount\\":\\"200000\\"', '\\"amount\\":\\"900000\\"');
-  assert.notEqual(bad, pre.json);
-  const target = new NeoService(nodeDriver(':memory:'), { now: () => NOW });
-  target.init();
-  assert.throws(() => target.importBackup(bad));
-  assert.equal(target.engine.history().length, 0);
+  const { json: tampered, from } = editAmount(pre.json, '900000', { fixChecksum: false });
+  assert.equal(from, '200000'); // proves we edited the real stored amount of the real fixture
+
+  const dest = destinationWithData();
+  const before = snapshot(dest.svc, dest.drv);
+  assert.throws(() => dest.svc.importBackup(tampered), (e: unknown) => e instanceof BackupError && e.code === 'CHECKSUM');
+  assert.deepEqual(snapshot(dest.svc, dest.drv), before, 'destination must be byte-for-byte unchanged');
+  assert.equal(dest.svc.engine.verifyIntegrity().ok, true);
+});
+
+test('tamper detection: one leg of a transfer edited AND checksum re-computed is still rejected (INTEGRITY)', () => {
+  const pre = new NeoService(nodeDriver(copyOfV1()), { now: () => NOW }).preMigrationBackup()!;
+  const { json: forged, from } = editAmount(pre.json, '99999', { fixChecksum: true, txType: 'transfer' });
+  assert.equal(from, '-30000'); // the real stored first leg of the first transfer in the fixture
+  const outer = JSON.parse(forged) as { checksum: string; body: string };
+  assert.equal(outer.checksum, checksum(outer.body), 'checksum is VALID: only ledger validation can catch this');
+
+  const dest = destinationWithData();
+  const before = snapshot(dest.svc, dest.drv);
+  assert.throws(() => dest.svc.importBackup(forged), (e: unknown) => e instanceof BackupError && e.code === 'INTEGRITY');
+  assert.deepEqual(snapshot(dest.svc, dest.drv), before, 'no partial restore');
+});
+
+test('KNOWN LIMIT (documented): a self-consistent edit with a re-computed checksum cannot be detected by a keyless checksum', () => {
+  const pre = new NeoService(nodeDriver(copyOfV1()), { now: () => NOW }).preMigrationBackup()!;
+  const { json: forged } = editAmount(pre.json, '900000', { fixChecksum: true }); // opening balance 2000.00 -> 9000.00, ledger stays consistent
+  const dest = new NeoService(nodeDriver(':memory:'), { now: () => NOW });
+  dest.init();
+  dest.importBackup(forged); // accepted: the file is internally valid. The checksum guards against corruption/accidental edits, not a deliberate forger.
+  assert.equal(dest.engine.verifyIntegrity().ok, true);
+});
+
+test('tamper detection: one leg of a transfer edited directly in the SQLite file is detected on startup (CORRUPT_DATA)', () => {
+  const path = copyOfV1();
+  const raw = nodeDriver(path);
+  // valid database-level update of a real stored amount (append-only triggers lifted exactly like a restore does)
+  raw.run(`update meta set value='on' where key='purge'`);
+  raw.run(`update postings set amount_minor='-99999' where id=9`); // transfer leg, was -30000
+  raw.run(`update meta set value='off' where key='purge'`);
+  assert.equal(raw.all<{ amount_minor: string }>('select amount_minor from postings where id=9')[0]!.amount_minor, '-99999');
+  raw.close();
+
+  const svc = new NeoService(nodeDriver(path), { now: () => NOW });
+  assert.throws(() => svc.init(), (e: unknown) => (e as { code?: string }).code === 'CORRUPT_DATA');
+});
+
+test('the SQL triggers refuse the same edit when the purge switch is off (normal operation)', () => {
+  const drv = nodeDriver(copyOfV1());
+  assert.throws(() => drv.run(`update postings set amount_minor='-99999' where id=9`));
+  assert.equal(drv.all<{ amount_minor: string }>('select amount_minor from postings where id=9')[0]!.amount_minor, '-30000');
+});
+
+test('the original v1 fixture is never modified by any of the tamper tests', () => {
+  const sha = createHash('sha256').update(readFileSync(FIX + 'v1.db')).digest('hex');
+  assert.equal(sha, '3f38bef6e1602fca324cdbc1ad7e831a1e13e57fc2325dd89169b1c8dda61181');
 });
 
 test('self-test isolation: the in-app self-test can only ever open throw-away databases', () => {

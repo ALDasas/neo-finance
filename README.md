@@ -15,3 +15,7 @@ Free cloud build: push the repo to GitHub and run the "Build NEO APK" workflow.
 
 ## Layout
 `src/engine` money, ledger, forecasts · `src/ai` local language rules and intent validation · `src/chat` conversation flow, confirmations · `src/store` SQLite repository and backup · `src/app` NeoService (UI entry point) · `src/ui`, `App.tsx` screens · `src/platform` expo adapters · `tests/` · `optional-cloud-supabase/` earlier Postgres design, unused.
+
+
+## Backup integrity limits
+The backup checksum is unkeyed: it detects corruption and accidental edits, but it cannot prevent deliberate forgery by someone who can edit the file and recompute the checksum. See `docs/BACKUP_INTEGRITY.md`. A hash chain is proposed for Phase 1 (not implemented).
